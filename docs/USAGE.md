@@ -3,6 +3,7 @@
 ```text
 kite-watch snapshot URL [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
+kite-watch check-many FILE [FILE ...] [--timeout SECONDS] [--json]
 kite-watch inspect [--baseline FILE] [--json]
 kite-watch diff CANDIDATE [--baseline FILE] [--json]
 ```
@@ -10,6 +11,14 @@ kite-watch diff CANDIDATE [--baseline FILE] [--json]
 默认基准路径为 `kite-baseline.json`。超时默认 5 秒，可设为大于 0、至多 60 的秒数。它传给网络连接的阻塞操作；CI 可额外设置整个作业的时限。使用可信的 HTTPS GET 地址，避免把凭证放进 URL 或提交到基准中。`check` 不修改基准，也不跟随重定向。
 
 `inspect` 离线显示基准中保存的 URL、网络、代币、金额和收款地址，并把已知 Kite 代币的原子金额换算为可读价格。它不会请求卖家或改写文件；要看当前报价是否变化，请用 `check`。
+
+如果部署依赖多个付费接口，把已批准的基准路径逐个列出即可：
+
+```sh
+kite-watch check-many watch/search.json watch/weather.json --json
+```
+
+命令依次检查每个文件，超时参数分别作用于每次请求。即使其中一个文件无效或卖家不可达，后续基准仍会检查。JSON 的 `results` 按输入顺序列出文件名及各自的检查结果。全部一致时退出码为 0，出现变化时为 1，只要有一项无法检查就为 2。查看各项结果可以同时看到报价变化和请求错误。
 
 要审核新报价，可以先把它保存为 `watch/candidate.json`，再离线比较：
 
