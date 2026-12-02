@@ -1,0 +1,46 @@
+import json
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from examples.seller import handler
+
+
+class BatchCheck(unittest.TestCase):
+    def test_reports_all_results_and_the_highest_exit_code(self):
+        root = Path(__file__).resolve().parents[1]
+        seller_terms = root / "examples/terms.json"
+        terms = json.loads(seller_terms.read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            seller = ThreadingHTTPServer(("127.0.0.1", 0), handler(seller_terms))
+            self.addCleanup(seller.server_close)
+            thread = threading.Thread(target=seller.serve_forever, daemon=True)
+            thread.start()
+            self.addCleanup(thread.join)
+            self.addCleanup(seller.shutdown)
+            url = f"http://127.0.0.1:{seller.server_port}/quote"
+            approved = Path(tmp) / "approved.json"
+            stale = Path(tmp) / "stale.json"
+            missing = Path(tmp) / "missing.json"
+            for path, amount in ((approved, terms["amount"]), (stale, "5")):
+                path.write_text(json.dumps({"version": 1, "url": url, "terms": {**terms, "amount": amount}}))
+
+            def batch(*paths):
+                result = subprocess.run([sys.executable, "-m", "kite_watch.cli", "check-many", "--json", *paths],
+                                        capture_output=True, text=True, timeout=10, cwd=root)
+                return result.returncode, json.loads(result.stdout)
+
+            code, report = batch(approved)
+            self.assertEqual((code, report["status"]), (0, "unchanged"))
+            code, report = batch(approved, stale)
+            self.assertEqual((code, report["status"]), (1, "changed"))
+            code, report = batch(missing, stale, approved)
+            self.assertEqual((code, report["status"]), (2, "error"))
+            results = report["results"]
+            self.assertEqual([row["baseline"] for row in results], list(map(str, [missing, stale, approved])))
+            self.assertEqual([row["status"] for row in results], ["error", "changed", "unchanged"])
+            self.assertEqual(results[1]["changes"], {"amount": {"before": "5", "after": terms["amount"]}})

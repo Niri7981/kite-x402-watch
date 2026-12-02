@@ -10,6 +10,8 @@ from urllib.request import HTTPRedirectHandler, build_opener
 
 from .terms import FIELDS, decode, normalize, price
 
+CHECK_ERRORS = (OSError, ValueError, http.client.HTTPException, RecursionError)
+
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
@@ -70,8 +72,32 @@ def compare(url, old, new):
     return int(bool(changes)), {"status": status, "url": url, "changes": changes}, "\n".join([status, *lines])
 
 
+def check_baseline(path, timeout):
+    url, old = load_baseline(path)
+    return compare(url, old, observe(url, timeout))
+
+
+def check_many(paths, timeout):
+    results = []
+    messages = []
+    exit_code = 0
+    for path in paths:
+        try:
+            code, result, message = check_baseline(path, timeout)
+        except CHECK_ERRORS as exc:
+            code, result, message = 2, {"status": "error", "error": str(exc)}, f"error: {exc}"
+        results.append({"baseline": str(path), **result})
+        messages.append(f"{path}: {message}")
+        exit_code = max(exit_code, code)
+    return exit_code, {"status": ("unchanged", "changed", "error")[exit_code], "results": results}, "\n".join(messages)
+
+
 def run(args):
+    if args.command == "check-many":
+        return check_many(args.baselines, args.timeout)
     path = args.baseline
+    if args.command == "check":
+        return check_baseline(path, args.timeout)
     if args.command == "snapshot":
         terms = observe(args.url, args.timeout)
         if terms["network"] not in {"eip155:2366", "eip155:2368"}:
@@ -87,12 +113,10 @@ def run(args):
         lines = ["Saved payment terms", f"url: {url}", *(f"{key}: {old[key]}" for key in FIELDS),
                  f"price: {display_price}"]
         return 0, {"status": "inspected", "url": url, "terms": old, "price": display_price}, "\n".join(lines)
-    if args.command == "diff":
-        candidate_url, new = load_baseline(args.candidate)
-        if candidate_url != url:
-            raise ValueError("baseline and candidate must use the same URL")
-        return compare(url, old, new)
-    return compare(url, old, observe(url, args.timeout))
+    candidate_url, new = load_baseline(args.candidate)
+    if candidate_url != url:
+        raise ValueError("baseline and candidate must use the same URL")
+    return compare(url, old, new)
 
 
 def main(argv=None):
@@ -101,19 +125,22 @@ def main(argv=None):
     snapshot = subs.add_parser("snapshot", help="create a new baseline for review")
     snapshot.add_argument("url")
     check = subs.add_parser("check", help="compare with a saved baseline")
+    batch = subs.add_parser("check-many", help="check each listed baseline and report all outcomes")
+    batch.add_argument("baselines", type=Path, nargs="+", metavar="FILE")
     inspect = subs.add_parser("inspect", help="show saved payment terms without contacting the endpoint")
     diff = subs.add_parser("diff", help="compare two saved baselines without contacting the endpoint")
     diff.add_argument("candidate", type=Path)
     for sub in (snapshot, check, inspect, diff):
         sub.add_argument("--baseline", type=Path, default=Path("kite-baseline.json"))
+    for sub in (snapshot, check, inspect, diff, batch):
         sub.add_argument("--json", action="store_true")
-    for sub in (snapshot, check):
+    for sub in (snapshot, check, batch):
         sub.add_argument("--timeout", type=positive_timeout, default=5, metavar="SECONDS",
                          help="network timeout in seconds, up to 60 (default: 5)")
     args = parser.parse_args(argv)
     try:
         code, payload, message = run(args)
-    except (OSError, ValueError, http.client.HTTPException, RecursionError) as exc:
+    except CHECK_ERRORS as exc:
         code, payload, message = 2, {"status": "error", "error": str(exc)}, f"error: {exc}"
     print(json.dumps(payload, ensure_ascii=False) if args.json else message)
     return code
