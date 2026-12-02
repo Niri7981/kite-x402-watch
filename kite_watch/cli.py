@@ -1,8 +1,12 @@
 """Command line interface. No credential or signing support."""
 import argparse
+import errno
 import http.client
 import json
 import math
+import os
+import shutil
+import tempfile
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -63,6 +67,29 @@ def load_baseline(path):
     return url, normalize(data.get("terms"))
 
 
+def save_baseline(path, data):
+    """Create a new baseline, publishing the staged file atomically where supported."""
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".kite-watch-") as directory:
+        staged = Path(directory) / "snapshot.json"
+        with staged.open("x", encoding="utf8") as out:
+            json.dump(data, out, indent=2)
+            out.write("\n")
+        try:
+            os.link(staged, path)
+        except OSError as exc:
+            link_unsupported = exc.errno in {errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS, errno.EPERM}
+            if not link_unsupported and getattr(exc, "winerror", None) != 1:
+                raise
+            with staged.open("rb") as source:
+                target = path.open("xb")
+                try:
+                    with target:
+                        shutil.copyfileobj(source, target)
+                except BaseException:
+                    path.unlink(missing_ok=True)
+                    raise
+
+
 def compare(url, old, new):
     changes = {key: {"before": old[key], "after": new[key]} for key in FIELDS if new[key] != old[key]}
     lines = [f"{key}: {values['before']} -> {values['after']}" for key, values in changes.items()]
@@ -103,9 +130,7 @@ def run(args):
         if terms["network"] not in {"eip155:2366", "eip155:2368"}:
             raise ValueError("initial baseline must advertise a Kite network")
         data = {"version": 1, "url": args.url, "terms": terms}
-        with path.open("x", encoding="utf8") as out:
-            json.dump(data, out, indent=2)
-            out.write("\n")
+        save_baseline(path, data)
         return 0, {"status": "saved", **data}, f"Saved {path}: {price(terms)}, payTo {terms['payTo']}"
     url, old = load_baseline(path)
     if args.command == "inspect":
