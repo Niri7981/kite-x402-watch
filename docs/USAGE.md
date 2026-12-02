@@ -1,5 +1,7 @@
 # CLI 与 GitHub Actions
 
+`kite-watch quote URL [--timeout SECONDS] [--json]` 通过一次 GET 读取当前报价，无需基准文件。文本和 JSON 都显示原子金额及可读价格，JSON 的成功状态是 `quoted`。成功退出码为 0，读取失败为 2。确认要保留报价时，再用 `snapshot` 另存基准。
+
 ```text
 kite-watch snapshot URL [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]

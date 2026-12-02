@@ -37,17 +37,24 @@ def demo(cli):
             thread.start()
             try:
                 url = f"http://127.0.0.1:{server.server_port}/quote"
+                preview = invoke(cli, tmp, 0, "quoted", "quote", url)
+                if preview.get("url") != url or preview.get("price") != "1 USDC.e" or baseline.exists():
+                    raise RuntimeError(f"preview should show the live price without creating a baseline: {preview}")
                 invoke(cli, tmp, 0, "saved", "snapshot", url)
                 original = baseline.read_bytes()
                 invoke(cli, tmp, 0, "unchanged", "check")
 
                 terms_file.write_text(json.dumps({**terms, "amount": "2000000"}), encoding="utf8")
+                preview = invoke(cli, tmp, 0, "quoted", "quote", url)
+                if preview.get("price") != "2 USDC.e" or baseline.read_bytes() != original:
+                    raise RuntimeError(f"preview should show the new price without altering the baseline: {preview}")
                 changed = invoke(cli, tmp, 1, "changed", "check")
                 if changed.get("changes") != {"amount": {"before": "1000000", "after": "2000000"}}:
                     raise RuntimeError(f"unexpected amount diff: {changed}")
                 print("         1 -> 2 USDC.e (1000000 -> 2000000 atomic units)", flush=True)
 
                 terms_file.unlink()
+                invoke(cli, tmp, 2, "error", "quote", url)
                 error = invoke(cli, tmp, 2, "error", "check")
                 if "503" not in error.get("error", ""):
                     raise RuntimeError(f"expected a seller-unavailable error: {error}")

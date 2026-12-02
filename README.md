@@ -16,10 +16,13 @@ python examples/demo.py
 演示使用本地模拟卖家与临时基准，调用已安装的 `kite-watch`，验证以下结果：
 
 ```text
+quote    exit 0: quoted
 snapshot exit 0: saved
 check    exit 0: unchanged
+quote    exit 0: quoted
 check    exit 1: changed
          1 -> 2 USDC.e (1000000 -> 2000000 atomic units)
+quote    exit 2: error
 check    exit 2: error
          expected HTTP 402, got HTTP 503
 inspect  exit 0: inspected
@@ -31,6 +34,7 @@ inspect  exit 0: inspected
 
 ```sh
 mkdir -p watch
+kite-watch quote https://api.example.com/paid
 kite-watch snapshot https://api.example.com/paid --baseline watch/approved.json
 kite-watch inspect --baseline watch/approved.json
 kite-watch check --baseline watch/approved.json --timeout 5

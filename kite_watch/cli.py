@@ -70,7 +70,18 @@ def compare(url, old, new):
     return int(bool(changes)), {"status": status, "url": url, "changes": changes}, "\n".join([status, *lines])
 
 
+def describe_quote(status, heading, url, terms):
+    display_price = price(terms)
+    lines = [heading, f"url: {url}", *(f"{key}: {terms[key]}" for key in FIELDS),
+             f"price: {display_price}"]
+    return 0, {"status": status, "url": url, "terms": terms, "price": display_price}, "\n".join(lines)
+
+
 def run(args):
+    if args.command == "quote":
+        terms = observe(args.url, args.timeout)
+        return describe_quote("quoted", "Current payment terms", args.url, terms)
+
     path = args.baseline
     if args.command == "snapshot":
         terms = observe(args.url, args.timeout)
@@ -83,10 +94,7 @@ def run(args):
         return 0, {"status": "saved", **data}, f"Saved {path}: {price(terms)}, payTo {terms['payTo']}"
     url, old = load_baseline(path)
     if args.command == "inspect":
-        display_price = price(old)
-        lines = ["Saved payment terms", f"url: {url}", *(f"{key}: {old[key]}" for key in FIELDS),
-                 f"price: {display_price}"]
-        return 0, {"status": "inspected", "url": url, "terms": old, "price": display_price}, "\n".join(lines)
+        return describe_quote("inspected", "Saved payment terms", url, old)
     if args.command == "diff":
         candidate_url, new = load_baseline(args.candidate)
         if candidate_url != url:
@@ -100,6 +108,9 @@ def main(argv=None):
     subs = parser.add_subparsers(dest="command", required=True)
     snapshot = subs.add_parser("snapshot", help="create a new baseline for review")
     snapshot.add_argument("url")
+    quote = subs.add_parser("quote", help="read current payment terms without saving a baseline")
+    quote.add_argument("url")
+    quote.add_argument("--json", action="store_true")
     check = subs.add_parser("check", help="compare with a saved baseline")
     inspect = subs.add_parser("inspect", help="show saved payment terms without contacting the endpoint")
     diff = subs.add_parser("diff", help="compare two saved baselines without contacting the endpoint")
@@ -107,7 +118,7 @@ def main(argv=None):
     for sub in (snapshot, check, inspect, diff):
         sub.add_argument("--baseline", type=Path, default=Path("kite-baseline.json"))
         sub.add_argument("--json", action="store_true")
-    for sub in (snapshot, check):
+    for sub in (snapshot, check, quote):
         sub.add_argument("--timeout", type=positive_timeout, default=5, metavar="SECONDS",
                          help="network timeout in seconds, up to 60 (default: 5)")
     args = parser.parse_args(argv)
