@@ -1,5 +1,7 @@
 # 测试与部署
 
+保存报价基准时，`snapshot` 先写完临时文件，再通过硬链接一次性发布。两次保存同时使用同一路径时只有一次成功。对于不支持硬链接的文件系统，命令以独占创建方式复制内容，复制出错时清理本次创建的文件。请等待命令成功退出后读取基准。
+
 需要 Python 3.10+，在仓库根目录运行：
 
 ```sh
@@ -29,3 +31,18 @@ kite-watch check --baseline "$KITE_WATCH_BASELINE" --timeout "$KITE_WATCH_TIMEOU
 | `endpoint request timed out` | 检查卖家响应时间；确认正常但慢时再调整 `--timeout`。 |
 | 缺少报价头或格式不支持 | 确认卖家提供一个 x402 v2 `exact` EVM 报价，并通过 `PAYMENT-REQUIRED` 返回。 |
 | `changed` | 核对变化字段与卖家公告；批准后才更新基准。 |
+
+## 复现 Kite FastAPI 报价
+
+兼容性测试读取 [FastAPI 报价样本](../tests/fixtures/fastapi_challenges.json)，覆盖主网 USDC.e 的 6 位精度和测试网 pieUSD 的 18 位精度。这两个 `PAYMENT-REQUIRED` 响应头由 [kite-x402-fastapi 的离线测试服务](https://github.com/Niri7981/kite-x402-fastapi/blob/f75c9c4692df35e50fc12a7279b8c235714b8af6/src/kite_x402_fastapi/evaluation.py) 和 x402 Python SDK 2.23.0 生成。采集脚本向进程内的测试客户端发送一次未付款 GET，上游和 facilitator 使用本地模拟。日常运行 Watch 的测试只需要 Python 标准库。
+
+要独立复核样本，在 Watch 仓库根目录运行以下命令。它会把指定版本的报价服务安装到临时环境，再逐字节比较两份输出。
+
+```sh
+FIXTURE_ENV=$(mktemp -d)
+python3.12 -m venv "$FIXTURE_ENV/venv"
+"$FIXTURE_ENV/venv/bin/python" -m pip install \
+  "kite-x402-fastapi @ git+https://github.com/Niri7981/kite-x402-fastapi.git@f75c9c4692df35e50fc12a7279b8c235714b8af6"
+"$FIXTURE_ENV/venv/bin/python" tests/fixtures/capture_fastapi_challenges.py > "$FIXTURE_ENV/challenges.json"
+diff -u tests/fixtures/fastapi_challenges.json "$FIXTURE_ENV/challenges.json"
+```

@@ -1,14 +1,20 @@
 """Command line interface. No credential or signing support."""
 import argparse
+import errno
 import http.client
 import json
 import math
+import os
+import shutil
+import tempfile
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
 from .terms import FIELDS, decode, normalize, price
+
+CHECK_ERRORS = (OSError, ValueError, http.client.HTTPException, RecursionError)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -61,6 +67,29 @@ def load_baseline(path):
     return url, normalize(data.get("terms"))
 
 
+def save_baseline(path, data):
+    """Create a new baseline, publishing the staged file atomically where supported."""
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".kite-watch-") as directory:
+        staged = Path(directory) / "snapshot.json"
+        with staged.open("x", encoding="utf8") as out:
+            json.dump(data, out, indent=2)
+            out.write("\n")
+        try:
+            os.link(staged, path)
+        except OSError as exc:
+            link_unsupported = exc.errno in {errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS, errno.EPERM}
+            if not link_unsupported and getattr(exc, "winerror", None) != 1:
+                raise
+            with staged.open("rb") as source:
+                target = path.open("xb")
+                try:
+                    with target:
+                        shutil.copyfileobj(source, target)
+                except BaseException:
+                    path.unlink(missing_ok=True)
+                    raise
+
+
 def compare(url, old, new):
     changes = {key: {"before": old[key], "after": new[key]} for key in FIELDS if new[key] != old[key]}
     lines = [f"{key}: {values['before']} -> {values['after']}" for key, values in changes.items()]
@@ -77,30 +106,49 @@ def describe_quote(status, heading, url, terms):
     return 0, {"status": status, "url": url, "terms": terms, "price": display_price}, "\n".join(lines)
 
 
+def check_baseline(path, timeout):
+    url, old = load_baseline(path)
+    return compare(url, old, observe(url, timeout))
+
+
+def check_many(paths, timeout):
+    results = []
+    messages = []
+    exit_code = 0
+    for path in paths:
+        try:
+            code, result, message = check_baseline(path, timeout)
+        except CHECK_ERRORS as exc:
+            code, result, message = 2, {"status": "error", "error": str(exc)}, f"error: {exc}"
+        results.append({"baseline": str(path), **result})
+        messages.append(f"{path}: {message}")
+        exit_code = max(exit_code, code)
+    return exit_code, {"status": ("unchanged", "changed", "error")[exit_code], "results": results}, "\n".join(messages)
+
+
 def run(args):
+    if args.command == "check-many":
+        return check_many(args.baselines, args.timeout)
     if args.command == "quote":
         terms = observe(args.url, args.timeout)
         return describe_quote("quoted", "Current payment terms", args.url, terms)
-
     path = args.baseline
+    if args.command == "check":
+        return check_baseline(path, args.timeout)
     if args.command == "snapshot":
         terms = observe(args.url, args.timeout)
         if terms["network"] not in {"eip155:2366", "eip155:2368"}:
             raise ValueError("initial baseline must advertise a Kite network")
         data = {"version": 1, "url": args.url, "terms": terms}
-        with path.open("x", encoding="utf8") as out:
-            json.dump(data, out, indent=2)
-            out.write("\n")
+        save_baseline(path, data)
         return 0, {"status": "saved", **data}, f"Saved {path}: {price(terms)}, payTo {terms['payTo']}"
     url, old = load_baseline(path)
     if args.command == "inspect":
         return describe_quote("inspected", "Saved payment terms", url, old)
-    if args.command == "diff":
-        candidate_url, new = load_baseline(args.candidate)
-        if candidate_url != url:
-            raise ValueError("baseline and candidate must use the same URL")
-        return compare(url, old, new)
-    return compare(url, old, observe(url, args.timeout))
+    candidate_url, new = load_baseline(args.candidate)
+    if candidate_url != url:
+        raise ValueError("baseline and candidate must use the same URL")
+    return compare(url, old, new)
 
 
 def main(argv=None):
@@ -110,21 +158,23 @@ def main(argv=None):
     snapshot.add_argument("url")
     quote = subs.add_parser("quote", help="read current payment terms without saving a baseline")
     quote.add_argument("url")
-    quote.add_argument("--json", action="store_true")
     check = subs.add_parser("check", help="compare with a saved baseline")
+    batch = subs.add_parser("check-many", help="check each listed baseline and report all outcomes")
+    batch.add_argument("baselines", type=Path, nargs="+", metavar="FILE")
     inspect = subs.add_parser("inspect", help="show saved payment terms without contacting the endpoint")
     diff = subs.add_parser("diff", help="compare two saved baselines without contacting the endpoint")
     diff.add_argument("candidate", type=Path)
     for sub in (snapshot, check, inspect, diff):
         sub.add_argument("--baseline", type=Path, default=Path("kite-baseline.json"))
+    for sub in (snapshot, check, inspect, diff, batch, quote):
         sub.add_argument("--json", action="store_true")
-    for sub in (snapshot, check, quote):
+    for sub in (snapshot, check, batch, quote):
         sub.add_argument("--timeout", type=positive_timeout, default=5, metavar="SECONDS",
                          help="network timeout in seconds, up to 60 (default: 5)")
     args = parser.parse_args(argv)
     try:
         code, payload, message = run(args)
-    except (OSError, ValueError, http.client.HTTPException, RecursionError) as exc:
+    except CHECK_ERRORS as exc:
         code, payload, message = 2, {"status": "error", "error": str(exc)}, f"error: {exc}"
     print(json.dumps(payload, ensure_ascii=False) if args.json else message)
     return code
