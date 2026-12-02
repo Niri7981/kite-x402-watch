@@ -1,6 +1,7 @@
 # CLI 与 GitHub Actions
 
 ```text
+kite-watch quote URL [--timeout SECONDS] [--json]
 kite-watch snapshot URL [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check-many FILE [FILE ...] [--timeout SECONDS] [--json]
@@ -9,6 +10,8 @@ kite-watch diff CANDIDATE [--baseline FILE] [--json]
 ```
 
 默认基准路径为 `kite-baseline.json`。超时默认 5 秒，可设为大于 0、至多 60 的秒数。它传给网络连接的阻塞操作；CI 可额外设置整个作业的时限。使用可信的 HTTPS GET 地址，避免把凭证放进 URL 或提交到基准中。`check` 不修改基准，也不跟随重定向。
+
+`quote` 通过一次 GET 读取当前报价，无需基准文件。文本和 JSON 都显示原子金额及可读价格。确认要保留报价时，再用 `snapshot` 另存基准。
 
 `inspect` 离线显示基准中保存的 URL、网络、代币、金额和收款地址，并把已知 Kite 代币的原子金额换算为可读价格。它不会请求卖家或改写文件；要看当前报价是否变化，请用 `check`。
 
@@ -30,7 +33,7 @@ kite-watch diff watch/candidate.json --baseline watch/approved.json
 
 | 退出码 | 含义 | `--json` 中的 `status` |
 | --- | --- | --- |
-| `0` | 已保存或查看基准，或比较结果一致 | `saved` / `inspected` / `unchanged` |
+| `0` | 已读取报价、保存或查看基准，或比较结果一致 | `quoted` / `saved` / `inspected` / `unchanged` |
 | `1` | 至少一项支付条件变化 | `changed` |
 | `2` | 无法比较，例如超时、503、响应不支持、基准无效 | `error` |
 

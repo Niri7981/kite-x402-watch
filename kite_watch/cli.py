@@ -99,6 +99,13 @@ def compare(url, old, new):
     return int(bool(changes)), {"status": status, "url": url, "changes": changes}, "\n".join([status, *lines])
 
 
+def describe_quote(status, heading, url, terms):
+    display_price = price(terms)
+    lines = [heading, f"url: {url}", *(f"{key}: {terms[key]}" for key in FIELDS),
+             f"price: {display_price}"]
+    return 0, {"status": status, "url": url, "terms": terms, "price": display_price}, "\n".join(lines)
+
+
 def check_baseline(path, timeout):
     url, old = load_baseline(path)
     return compare(url, old, observe(url, timeout))
@@ -122,6 +129,9 @@ def check_many(paths, timeout):
 def run(args):
     if args.command == "check-many":
         return check_many(args.baselines, args.timeout)
+    if args.command == "quote":
+        terms = observe(args.url, args.timeout)
+        return describe_quote("quoted", "Current payment terms", args.url, terms)
     path = args.baseline
     if args.command == "check":
         return check_baseline(path, args.timeout)
@@ -134,10 +144,7 @@ def run(args):
         return 0, {"status": "saved", **data}, f"Saved {path}: {price(terms)}, payTo {terms['payTo']}"
     url, old = load_baseline(path)
     if args.command == "inspect":
-        display_price = price(old)
-        lines = ["Saved payment terms", f"url: {url}", *(f"{key}: {old[key]}" for key in FIELDS),
-                 f"price: {display_price}"]
-        return 0, {"status": "inspected", "url": url, "terms": old, "price": display_price}, "\n".join(lines)
+        return describe_quote("inspected", "Saved payment terms", url, old)
     candidate_url, new = load_baseline(args.candidate)
     if candidate_url != url:
         raise ValueError("baseline and candidate must use the same URL")
@@ -149,6 +156,8 @@ def main(argv=None):
     subs = parser.add_subparsers(dest="command", required=True)
     snapshot = subs.add_parser("snapshot", help="create a new baseline for review")
     snapshot.add_argument("url")
+    quote = subs.add_parser("quote", help="read current payment terms without saving a baseline")
+    quote.add_argument("url")
     check = subs.add_parser("check", help="compare with a saved baseline")
     batch = subs.add_parser("check-many", help="check each listed baseline and report all outcomes")
     batch.add_argument("baselines", type=Path, nargs="+", metavar="FILE")
@@ -157,9 +166,9 @@ def main(argv=None):
     diff.add_argument("candidate", type=Path)
     for sub in (snapshot, check, inspect, diff):
         sub.add_argument("--baseline", type=Path, default=Path("kite-baseline.json"))
-    for sub in (snapshot, check, inspect, diff, batch):
+    for sub in (snapshot, check, inspect, diff, batch, quote):
         sub.add_argument("--json", action="store_true")
-    for sub in (snapshot, check, batch):
+    for sub in (snapshot, check, batch, quote):
         sub.add_argument("--timeout", type=positive_timeout, default=5, metavar="SECONDS",
                          help="network timeout in seconds, up to 60 (default: 5)")
     args = parser.parse_args(argv)
