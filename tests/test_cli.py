@@ -34,14 +34,22 @@ class Watch(unittest.TestCase):
                     original = baseline.read_bytes()
                     self.assertEqual(cli("check"), (0, {"status": "unchanged", "url": url, "changes": {}}))
                     self.assertEqual(cli("snapshot", url)[0], 2)
-                    for field, value in [("amount", "10000"), ("payTo", "0x" + "2"*40),
-                                         ("network", "eip155:2368"), ("asset", "0x" + "3"*40)]:
+                    for field, value, expected_price in [
+                        ("amount", "10000", "0.01 USDC.e"),
+                        ("payTo", "0x" + "2"*40, None),
+                        ("network", "eip155:2368", "1000 atomic units"),
+                        ("asset", "0x" + "3"*40, "1000 atomic units"),
+                    ]:
                         with self.subTest(field=field):
                             terms_file.write_text(json.dumps({**terms, field: value}))
                             code, report = cli("check")
                             self.assertEqual(code, 1)
                             self.assertEqual(list(report["changes"]), [field])
                             self.assertEqual(report["changes"][field]["after"], value)
+                            if expected_price is None:
+                                self.assertNotIn("price", report)
+                            else:
+                                self.assertEqual(report["price"], {"before": "0.001 USDC.e", "after": expected_price})
                     result = subprocess.run(
                         [sys.executable, "-m", "kite_watch.cli", "check", "--baseline", str(baseline)],
                         capture_output=True, text=True, cwd=ROOT, timeout=5,
@@ -87,9 +95,11 @@ class Watch(unittest.TestCase):
 
             self.assertEqual(diff(saved), (0, {"status": "unchanged", "url": url, "changes": {}}))
             updated = {**saved, "terms": {**terms, "amount": "2000"}}
-            self.assertEqual(diff(updated), (1, {"status": "changed", "url": url, "changes": {
-                "amount": {"before": "1000", "after": "2000"},
-            }}))
+            self.assertEqual(diff(updated), (1, {
+                "status": "changed", "url": url,
+                "changes": {"amount": {"before": "1000", "after": "2000"}},
+                "price": {"before": "0.001 USDC.e", "after": "0.002 USDC.e"},
+            }))
             self.assertEqual(diff({**saved, "url": "https://seller.invalid/other"}), (2, {
                 "status": "error", "error": "baseline and candidate must use the same URL",
             }))

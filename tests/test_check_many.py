@@ -44,3 +44,6 @@ class BatchCheck(unittest.TestCase):
             self.assertEqual([row["baseline"] for row in results], list(map(str, [missing, stale, approved])))
             self.assertEqual([row["status"] for row in results], ["error", "changed", "unchanged"])
             self.assertEqual(results[1]["changes"], {"amount": {"before": "5", "after": terms["amount"]}})
+            self.assertEqual(results[1]["price"], {"before": "0.000005 USDC.e", "after": "0.001 USDC.e"})
+            self.assertNotIn("price", results[0])
+            self.assertNotIn("price", results[2])

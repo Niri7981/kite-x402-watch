@@ -51,7 +51,9 @@ def demo(cli):
                 changed = invoke(cli, tmp, 1, "changed", "check")
                 if changed.get("changes") != {"amount": {"before": "1000000", "after": "2000000"}}:
                     raise RuntimeError(f"unexpected amount diff: {changed}")
-                print("         1 -> 2 USDC.e (1000000 -> 2000000 atomic units)", flush=True)
+                if changed.get("price") != {"before": "1 USDC.e", "after": "2 USDC.e"}:
+                    raise RuntimeError(f"unexpected formatted prices: {changed}")
+                print("         1 USDC.e -> 2 USDC.e (1000000 -> 2000000 atomic units)", flush=True)
 
                 terms_file.unlink()
                 invoke(cli, tmp, 2, "error", "quote", url)

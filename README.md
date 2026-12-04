@@ -21,7 +21,7 @@ snapshot exit 0: saved
 check    exit 0: unchanged
 quote    exit 0: quoted
 check    exit 1: changed
-         1 -> 2 USDC.e (1000000 -> 2000000 atomic units)
+         1 USDC.e -> 2 USDC.e (1000000 -> 2000000 atomic units)
 quote    exit 2: error
 check    exit 2: error
          expected HTTP 402, got HTTP 503
