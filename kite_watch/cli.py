@@ -93,10 +93,13 @@ def save_baseline(path, data):
 def compare(url, old, new):
     changes = {key: {"before": old[key], "after": new[key]} for key in FIELDS if new[key] != old[key]}
     lines = [f"{key}: {values['before']} -> {values['after']}" for key, values in changes.items()]
-    if changes.keys() & {"amount", "asset", "network"}:
-        lines.append(f"price: {price(old)} -> {price(new)}")
     status = "changed" if changes else "unchanged"
-    return int(bool(changes)), {"status": status, "url": url, "changes": changes}, "\n".join([status, *lines])
+    report = {"status": status, "url": url, "changes": changes}
+    if changes.keys() & {"amount", "asset", "network"}:
+        previous_price, current_price = price(old), price(new)
+        report["price"] = {"before": previous_price, "after": current_price}
+        lines.append(f"price: {previous_price} -> {current_price}")
+    return int(bool(changes)), report, "\n".join([status, *lines])
 
 
 def describe_quote(status, heading, url, terms):

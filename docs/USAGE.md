@@ -37,12 +37,12 @@ kite-watch diff watch/candidate.json --baseline watch/approved.json
 | `1` | 至少一项支付条件变化 | `changed` |
 | `2` | 无法比较，例如超时、503、响应不支持、基准无效 | `error` |
 
-`changed` 的 `changes` 按变化字段给出 `before` 和 `after`；`error` 的 `error` 给出原因。命令语法不合法时，参数解析会以 `2` 退出并在标准错误输出用法。
+`changed` 的 `changes` 按变化字段给出 `before` 和 `after`。当原子金额、代币合约或网络变化时，报告另外提供 `price.before` 和 `price.after`。这两个字符串适合展示，程序比较时可继续使用原始 `changes` 字段。批量检查会在每条结果中提供同样的字段。`error` 的 `error` 给出原因。命令语法不合法时，参数解析会以 `2` 退出并在标准错误输出用法。
 
 例如，检查发现 `1 USDC.e` 变成了 `2 USDC.e`：
 
 ```json
-{"status":"changed","url":"https://api.example.com/paid","changes":{"amount":{"before":"1000000","after":"2000000"}}}
+{"status":"changed","url":"https://api.example.com/paid","changes":{"amount":{"before":"1000000","after":"2000000"}},"price":{"before":"1 USDC.e","after":"2 USDC.e"}}
 ```
 
 在调用方仓库使用 [工作流示例](../examples/github-actions/kite-quote-watch.yml)：
