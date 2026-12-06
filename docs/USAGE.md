@@ -4,7 +4,7 @@
 kite-watch quote URL [--timeout SECONDS] [--json]
 kite-watch snapshot URL [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
-kite-watch check-many FILE [FILE ...] [--timeout SECONDS] [--json]
+kite-watch check-many FILE [FILE ...] [--jobs N] [--timeout SECONDS] [--json]
 kite-watch inspect [--baseline FILE] [--json]
 kite-watch diff CANDIDATE [--baseline FILE] [--json]
 ```
@@ -18,10 +18,10 @@ kite-watch diff CANDIDATE [--baseline FILE] [--json]
 如果部署依赖多个付费接口，把已批准的基准路径逐个列出即可：
 
 ```sh
-kite-watch check-many watch/search.json watch/weather.json --json
+kite-watch check-many watch/search.json watch/weather.json --jobs 2 --json
 ```
 
-命令依次检查每个文件，超时参数分别作用于每次请求。即使其中一个文件无效或卖家不可达，后续基准仍会检查。JSON 的 `results` 按输入顺序列出文件名及各自的检查结果。全部一致时退出码为 0，出现变化时为 1，只要有一项无法检查就为 2。查看各项结果可以同时看到报价变化和请求错误。
+默认依次检查每个文件。用 `--jobs N` 可以同时检查最多 N 个文件，N 可取 1 到 16。超时参数分别作用于每次请求。即使某个文件无效或卖家不可达，其余基准仍会检查。文本和 JSON 结果都按输入顺序输出。全部一致时退出码为 0，出现变化时为 1，只要有一项无法检查就为 2。
 
 要审核新报价，可以先把它保存为 `watch/candidate.json`，再离线比较：
 

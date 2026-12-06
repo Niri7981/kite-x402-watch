@@ -47,3 +47,39 @@ class BatchCheck(unittest.TestCase):
             self.assertEqual(results[1]["price"], {"before": "0.000005 USDC.e", "after": "0.001 USDC.e"})
             self.assertNotIn("price", results[0])
             self.assertNotIn("price", results[2])
+            self.assertEqual(batch("--jobs", "2", missing, stale, approved), (code, report))
+
+    def test_parallel_checks_overlap_and_keep_input_order(self):
+        root = Path(__file__).resolve().parents[1]
+        seller_terms = root / "examples/terms.json"
+        terms = json.loads(seller_terms.read_text())
+        simultaneous = threading.Barrier(2, timeout=3)
+
+        class ConcurrentSeller(handler(seller_terms)):
+            def do_GET(self):
+                try:
+                    simultaneous.wait()
+                except threading.BrokenBarrierError:
+                    self.send_error(503)
+                    return
+                super().do_GET()
+
+        with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), ConcurrentSeller) as seller:
+            thread = threading.Thread(target=seller.serve_forever, daemon=True)
+            thread.start()
+            try:
+                baseline = {"version": 1, "url": f"http://127.0.0.1:{seller.server_port}/quote", "terms": terms}
+                paths = [Path(tmp) / name for name in ("second.json", "first.json")]
+                for path in paths:
+                    path.write_text(json.dumps(baseline))
+                result = subprocess.run(
+                    [sys.executable, "-m", "kite_watch.cli", "check-many", "--jobs", "2", "--json", *paths],
+                    capture_output=True, text=True, cwd=root, timeout=10,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout)
+                rows = json.loads(result.stdout)["results"]
+                self.assertEqual([row["baseline"] for row in rows], list(map(str, paths)))
+                self.assertEqual([row["status"] for row in rows], ["unchanged", "unchanged"])
+            finally:
+                seller.shutdown()
+                thread.join()
