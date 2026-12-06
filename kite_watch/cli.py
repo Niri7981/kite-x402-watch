@@ -7,6 +7,8 @@ import math
 import os
 import shutil
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -114,24 +116,35 @@ def check_baseline(path, timeout):
     return compare(url, old, observe(url, timeout))
 
 
-def check_many(paths, timeout):
+def check_batch_entry(path, timeout):
+    try:
+        code, result, message = check_baseline(path, timeout)
+    except CHECK_ERRORS as exc:
+        code, result, message = 2, {"status": "error", "error": str(exc)}, f"error: {exc}"
+    return code, {"baseline": str(path), **result}, f"{path}: {message}"
+
+
+def check_many(paths, timeout, jobs):
+    check_one = partial(check_batch_entry, timeout=timeout)
+    if jobs == 1 or len(paths) == 1:
+        entries = [check_one(path) for path in paths]
+    else:
+        with ThreadPoolExecutor(max_workers=min(jobs, len(paths))) as executor:
+            entries = list(executor.map(check_one, paths))
+
     results = []
     messages = []
     exit_code = 0
-    for path in paths:
-        try:
-            code, result, message = check_baseline(path, timeout)
-        except CHECK_ERRORS as exc:
-            code, result, message = 2, {"status": "error", "error": str(exc)}, f"error: {exc}"
-        results.append({"baseline": str(path), **result})
-        messages.append(f"{path}: {message}")
+    for code, result, message in entries:
+        results.append(result)
+        messages.append(message)
         exit_code = max(exit_code, code)
     return exit_code, {"status": ("unchanged", "changed", "error")[exit_code], "results": results}, "\n".join(messages)
 
 
 def run(args):
     if args.command == "check-many":
-        return check_many(args.baselines, args.timeout)
+        return check_many(args.baselines, args.timeout, args.jobs)
     if args.command == "quote":
         terms = observe(args.url, args.timeout)
         return describe_quote("quoted", "Current payment terms", args.url, terms)
@@ -164,6 +177,8 @@ def main(argv=None):
     check = subs.add_parser("check", help="compare with a saved baseline")
     batch = subs.add_parser("check-many", help="check each listed baseline and report all outcomes")
     batch.add_argument("baselines", type=Path, nargs="+", metavar="FILE")
+    batch.add_argument("--jobs", type=int, choices=range(1, 17), default=1, metavar="N",
+                       help="simultaneous checks from 1 to 16 (default: 1)")
     inspect = subs.add_parser("inspect", help="show saved payment terms without contacting the endpoint")
     diff = subs.add_parser("diff", help="compare two saved baselines without contacting the endpoint")
     diff.add_argument("candidate", type=Path)

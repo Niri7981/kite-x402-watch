@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow concurrent quote checks with `check-many --jobs` while preserving report order.
+
 - Include formatted before and after prices in JSON reports when the amount, token, or network changes.
 
 - Added `kite-watch diff` to compare approved and candidate snapshots offline before accepting new terms.
