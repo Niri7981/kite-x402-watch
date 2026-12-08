@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extend the GitHub Actions example with batch checks and downloadable JSON reports.
+
 - Allow concurrent quote checks with `check-many --jobs` while preserving report order.
 
 - Include formatted before and after prices in JSON reports when the amount, token, or network changes.

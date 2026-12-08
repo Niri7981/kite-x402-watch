@@ -47,8 +47,11 @@ kite-watch diff watch/candidate.json --baseline watch/approved.json
 
 在调用方仓库使用 [工作流示例](../examples/github-actions/kite-quote-watch.yml)：
 
-1. 把工作流复制到 `.github/workflows/kite-quote-watch.yml`，并把已人工审核的基准提交到 `watch/approved.json`。不要在检查前重新生成基准。
+1. 把工作流复制到 `.github/workflows/kite-quote-watch.yml`。单接口检查读取 `watch/approved.json`，批量检查读取 `watch/approved/` 下所有 `.json` 文件。请把经人工审核的基准放在对应位置。
 2. 在仓库 **Settings → Secrets and variables → Actions → Variables** 中，把 `KITE_WATCH_REV` 设置为已经审核的 `kite-x402-watch` Git 提交的完整 SHA。这个值不含密钥。
-3. 在 **Actions → Watch Kite x402 payment terms → Run workflow** 手动运行。报价一致时通过；报价变化与检查失败都会使作业失败，并分别给出提示。需要定时检查时，可以给工作流添加 `schedule` 触发器。
+3. 在 **Actions → Watch Kite x402 payment terms → Run workflow** 选择 `single` 或 `batch`。批量模式最多同时检查 4 个接口，需使用包含 `check-many --jobs` 的版本。任一报价变化或无法检查都会让作业失败。
+4. 打开运行详情，在 **Artifacts → kite-quote-report** 下载 JSON 报告。只要命令生成了报告，即使检查失败也可下载。报告会保留 7 天，包含端点 URL，请使用不含密钥的 URL。
+
+添加 `schedule` 触发器时，工作流默认使用单接口模式。如需定时运行批量检查，把工作流中 `WATCH_SCOPE` 的默认值改为 `batch`。
 
 先在自己的测试端点验证工作流，再把同一个比较命令接到部署前检查中。只使用可信分支上审核过的基准。
