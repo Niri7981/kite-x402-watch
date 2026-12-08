@@ -1,6 +1,14 @@
 name: Watch Kite x402 payment terms
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Select a single baseline or the approved directory
+        type: choice
+        default: single
+        options:
+          - single
+          - batch
 
 permissions:
   contents: read
@@ -26,15 +34,40 @@ jobs:
             exit 2
           fi
           python -m pip install "kite-x402-watch @ git+https://github.com/Niri7981/kite-x402-watch.git@${KITE_WATCH_REV}"
-      - name: Compare with the approved quote
+      - name: Compare with approved quotes
+        id: compare
         shell: bash
+        env:
+          WATCH_SCOPE: ${{ inputs.scope || 'single' }}
         run: |
+          report="$RUNNER_TEMP/kite-quote-report.json"
           status=0
-          kite-watch check --baseline watch/approved.json --json || status=$?
+          if [[ "$WATCH_SCOPE" == batch ]]; then
+            shopt -s nullglob
+            baselines=(watch/approved/*.json)
+            if (( ${#baselines[@]} == 0 )); then
+              echo '::error::Add approved baseline files to watch/approved/ before running a batch check.'
+              exit 2
+            fi
+            kite-watch check-many --jobs 4 --json "${baselines[@]}" > "$report" || status=$?
+          else
+            kite-watch check --baseline watch/approved.json --json > "$report" || status=$?
+          fi
+          if [[ -s "$report" ]]; then
+            cat "$report"
+            echo 'report=true' >> "$GITHUB_OUTPUT"
+          fi
           case "$status" in
-            0) echo 'Payment terms match the approved quote.' ;;
+            0) echo 'Payment terms match the approved baselines.' ;;
             1) echo '::error::Payment terms changed. Review the field changes in the check output.' ;;
             2) echo '::error::Could not compare payment terms. Review the error in the check output.' ;;
             *) echo '::error::kite-watch did not complete.' ;;
           esac
           exit "$status"
+      - name: Save the quote report
+        if: ${{ !cancelled() && steps.compare.outputs.report == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: kite-quote-report
+          path: ${{ runner.temp }}/kite-quote-report.json
+          retention-days: 7
