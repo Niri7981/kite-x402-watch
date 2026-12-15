@@ -17,6 +17,7 @@ from urllib.request import HTTPRedirectHandler, build_opener
 from .terms import FIELDS, decode, normalize, price
 
 CHECK_ERRORS = (OSError, ValueError, http.client.HTTPException, RecursionError)
+KITE_NETWORKS = {"mainnet": "eip155:2366", "testnet": "eip155:2368"}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -153,8 +154,11 @@ def run(args):
         return check_baseline(path, args.timeout)
     if args.command == "snapshot":
         terms = observe(args.url, args.timeout)
-        if terms["network"] not in {"eip155:2366", "eip155:2368"}:
+        if terms["network"] not in KITE_NETWORKS.values():
             raise ValueError("initial baseline must advertise a Kite network")
+        if args.network is not None and terms["network"] != KITE_NETWORKS[args.network]:
+            expected = KITE_NETWORKS[args.network]
+            raise ValueError(f"expected Kite {args.network} ({expected}), got {terms['network']}")
         data = {"version": 1, "url": args.url, "terms": terms}
         save_baseline(path, data)
         return 0, {"status": "saved", **data}, f"Saved {path}: {price(terms)}, payTo {terms['payTo']}"
@@ -172,6 +176,8 @@ def main(argv=None):
     subs = parser.add_subparsers(dest="command", required=True)
     snapshot = subs.add_parser("snapshot", help="create a new baseline for review")
     snapshot.add_argument("url")
+    snapshot.add_argument("--network", choices=KITE_NETWORKS,
+                          help="require this Kite network before saving")
     quote = subs.add_parser("quote", help="read current payment terms without saving a baseline")
     quote.add_argument("url")
     check = subs.add_parser("check", help="compare with a saved baseline")
