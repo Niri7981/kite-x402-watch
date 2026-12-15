@@ -92,8 +92,10 @@ def save_baseline(path, data):
                     raise
 
 
-def compare(url, old, new):
+def compare(url, old, new, *, candidate_url=None):
     changes = {key: {"before": old[key], "after": new[key]} for key in FIELDS if new[key] != old[key]}
+    if candidate_url is not None and candidate_url != url:
+        changes["url"] = {"before": url, "after": candidate_url}
     lines = [f"{key}: {values['before']} -> {values['after']}" for key, values in changes.items()]
     status = "changed" if changes else "unchanged"
     report = {"status": status, "url": url, "changes": changes}
@@ -162,9 +164,9 @@ def run(args):
     if args.command == "inspect":
         return describe_quote("inspected", "Saved payment terms", url, old)
     candidate_url, new = load_baseline(args.candidate)
-    if candidate_url != url:
+    if candidate_url != url and not args.allow_url_change:
         raise ValueError("baseline and candidate must use the same URL")
-    return compare(url, old, new)
+    return compare(url, old, new, candidate_url=candidate_url)
 
 
 def main(argv=None):
@@ -182,6 +184,8 @@ def main(argv=None):
     inspect = subs.add_parser("inspect", help="show saved payment terms without contacting the endpoint")
     diff = subs.add_parser("diff", help="compare two saved baselines without contacting the endpoint")
     diff.add_argument("candidate", type=Path)
+    diff.add_argument("--allow-url-change", action="store_true",
+                      help="include different endpoint URLs in the diff")
     for sub in (snapshot, check, inspect, diff):
         sub.add_argument("--baseline", type=Path, default=Path("kite-baseline.json"))
     for sub in (snapshot, check, inspect, diff, batch, quote):
