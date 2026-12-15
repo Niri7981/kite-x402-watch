@@ -6,7 +6,7 @@ kite-watch snapshot URL [--network mainnet|testnet] [--baseline FILE] [--timeout
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check-many FILE [FILE ...] [--jobs N] [--timeout SECONDS] [--json]
 kite-watch inspect [--baseline FILE] [--json]
-kite-watch diff CANDIDATE [--baseline FILE] [--json]
+kite-watch diff CANDIDATE [--allow-url-change] [--baseline FILE] [--json]
 ```
 
 默认基准路径为 `kite-baseline.json`。超时默认 5 秒，可设为大于 0、至多 60 的秒数。它传给网络连接的阻塞操作；CI 可额外设置整个作业的时限。使用可信的 HTTPS GET 地址，避免把凭证放进 URL 或提交到基准中。`check` 不修改基准，也不跟随重定向。
@@ -31,12 +31,12 @@ kite-watch check-many watch/search.json watch/weather.json --jobs 2 --json
 kite-watch diff watch/candidate.json --baseline watch/approved.json
 ```
 
-两份基准必须保存相同的 URL。命令不访问网络、不修改文件，和 `check` 共用字段差异及退出码。确认变化后，再手动替换已批准的基准。
+默认要求两份基准保存相同的 URL。迁移接口时，可加上 `--allow-url-change` 比较新旧地址。不同的地址会出现在 `changes.url` 中，并返回变化退出码 1，即使报价条件完全相同。报告顶层的 `url` 仍是原基准的地址。比较在离线进行，确认变化后再手动替换已批准的基准。
 
 | 退出码 | 含义 | `--json` 中的 `status` |
 | --- | --- | --- |
 | `0` | 已读取报价、保存或查看基准，或比较结果一致 | `quoted` / `saved` / `inspected` / `unchanged` |
-| `1` | 至少一项支付条件变化 | `changed` |
+| `1` | 支付条件变化，或比较允许迁移的基准时发现地址变化 | `changed` |
 | `2` | 无法比较，例如超时、503、响应不支持、基准无效 | `error` |
 
 `changed` 的 `changes` 按变化字段给出 `before` 和 `after`。当原子金额、代币合约或网络变化时，报告另外提供 `price.before` 和 `price.after`。这两个字符串适合展示，程序比较时可继续使用原始 `changes` 字段。批量检查会在每条结果中提供同样的字段。`error` 的 `error` 给出原因。命令语法不合法时，参数解析会以 `2` 退出并在标准错误输出用法。

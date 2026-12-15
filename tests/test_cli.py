@@ -87,12 +87,12 @@ class Watch(unittest.TestCase):
             approved.write_text(json.dumps(saved))
             approved_bytes = approved.read_bytes()
 
-            def diff(data):
+            def diff(data, *flags):
                 candidate.write_text(json.dumps(data))
                 candidate_bytes = candidate.read_bytes()
                 result = subprocess.run(
                     [sys.executable, "-m", "kite_watch.cli", "diff", str(candidate),
-                     "--baseline", str(approved), "--json"],
+                     "--baseline", str(approved), "--json", *flags],
                     capture_output=True, text=True, cwd=ROOT, timeout=5,
                 )
                 self.assertEqual(candidate.read_bytes(), candidate_bytes)
@@ -106,9 +106,20 @@ class Watch(unittest.TestCase):
                 "changes": {"amount": {"before": "1000", "after": "2000"}},
                 "price": {"before": "0.001 USDC.e", "after": "0.002 USDC.e"},
             }))
-            self.assertEqual(diff({**saved, "url": "https://seller.invalid/other"}), (2, {
+            new_url = "https://seller.invalid/other"
+            self.assertEqual(diff({**saved, "url": new_url}), (2, {
                 "status": "error", "error": "baseline and candidate must use the same URL",
             }))
+            self.assertEqual(diff({**saved, "url": new_url}, "--allow-url-change"), (1, {
+                "status": "changed", "url": url,
+                "changes": {"url": {"before": url, "after": new_url}},
+            }))
+            code, report = diff({**updated, "url": new_url}, "--allow-url-change")
+            self.assertEqual(code, 1)
+            self.assertEqual(report["changes"], {
+                "amount": {"before": "1000", "after": "2000"},
+                "url": {"before": url, "after": new_url},
+            })
 
     def test_reports_timeout_for_seller_that_never_sends_headers(self):
         request_received = threading.Event()
