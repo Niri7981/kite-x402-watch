@@ -71,3 +71,22 @@ jobs:
           name: kite-quote-report
           path: ${{ runner.temp }}/kite-quote-report.json
           retention-days: 7
+      - name: Summarize quote check results
+        if: ${{ !cancelled() && steps.compare.outputs.report == 'true' }}
+        shell: bash
+        run: |
+          python - "$RUNNER_TEMP/kite-quote-report.json" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          import sys
+          from collections import Counter
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          results = report.get("results", [report])
+          counts = Counter(row["status"] for row in results)
+          print("### Kite quote checks\n")
+          print("| Unchanged | Changed | Could not check |")
+          print("| ---: | ---: | ---: |")
+          print(f"| {counts['unchanged']} | {counts['changed']} | {counts['error']} |")
+          print("\nDownload the **kite-quote-report** artifact for details.")
+          PY
