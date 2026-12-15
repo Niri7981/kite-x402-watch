@@ -2,7 +2,7 @@
 
 ```text
 kite-watch quote URL [--timeout SECONDS] [--json]
-kite-watch snapshot URL [--baseline FILE] [--timeout SECONDS] [--json]
+kite-watch snapshot URL [--network mainnet|testnet] [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check-many FILE [FILE ...] [--jobs N] [--timeout SECONDS] [--json]
 kite-watch inspect [--baseline FILE] [--json]
@@ -12,6 +12,8 @@ kite-watch diff CANDIDATE [--baseline FILE] [--json]
 默认基准路径为 `kite-baseline.json`。超时默认 5 秒，可设为大于 0、至多 60 的秒数。它传给网络连接的阻塞操作；CI 可额外设置整个作业的时限。使用可信的 HTTPS GET 地址，避免把凭证放进 URL 或提交到基准中。`check` 不修改基准，也不跟随重定向。
 
 `quote` 通过一次 GET 读取当前报价，无需基准文件。文本和 JSON 都显示原子金额及可读价格。确认要保留报价时，再用 `snapshot` 另存基准。
+
+创建基准时可传 `snapshot --network mainnet` 或 `--network testnet`。如果报价宣告的网络不匹配，命令退出 2，且不会保存文件。省略此选项时允许两个 Kite 网络。
 
 `inspect` 离线显示基准中保存的 URL、网络、代币、金额和收款地址，并把已知 Kite 代币的原子金额换算为可读价格。它不会请求卖家或改写文件；要看当前报价是否变化，请用 `check`。
 

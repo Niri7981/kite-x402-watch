@@ -35,7 +35,7 @@ inspect  exit 0: inspected
 ```sh
 mkdir -p watch
 kite-watch quote https://api.example.com/paid
-kite-watch snapshot https://api.example.com/paid --baseline watch/approved.json
+kite-watch snapshot https://api.example.com/paid --network mainnet --baseline watch/approved.json
 kite-watch inspect --baseline watch/approved.json
 kite-watch check --baseline watch/approved.json --timeout 5
 ```

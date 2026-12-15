@@ -30,7 +30,13 @@ class Watch(unittest.TestCase):
                     return result.returncode, json.loads(result.stdout)
                 try:
                     url = f"http://127.0.0.1:{server.server_port}/quote"
-                    self.assertEqual(cli("snapshot", url)[0], 0)
+                    code, report = cli("snapshot", url, "--network", "testnet")
+                    self.assertEqual(code, 2)
+                    self.assertEqual(report, {
+                        "status": "error", "error": "expected Kite testnet (eip155:2368), got eip155:2366",
+                    })
+                    self.assertFalse(baseline.exists())
+                    self.assertEqual(cli("snapshot", url, "--network", "mainnet")[0], 0)
                     original = baseline.read_bytes()
                     self.assertEqual(cli("check"), (0, {"status": "unchanged", "url": url, "changes": {}}))
                     self.assertEqual(cli("snapshot", url)[0], 2)
