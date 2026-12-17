@@ -9,6 +9,7 @@ import shutil
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -175,6 +176,11 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="kite-watch")
+    try:
+        installed_version = version("kite-x402-watch")
+    except PackageNotFoundError:
+        installed_version = "(uninstalled source)"
+    parser.add_argument("--version", action="version", version=f"%(prog)s {installed_version}")
     subs = parser.add_subparsers(dest="command", required=True)
     snapshot = subs.add_parser("snapshot", help="create a new baseline for review")
     snapshot.add_argument("url")
