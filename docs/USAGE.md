@@ -11,6 +11,8 @@ kite-watch diff CANDIDATE [--allow-url-change] [--baseline FILE] [--json]
 
 默认基准路径为 `kite-baseline.json`。超时默认 5 秒，可设为大于 0、至多 60 的秒数。它传给网络连接的阻塞操作；CI 可额外设置整个作业的时限。使用可信的 HTTPS GET 地址，避免把凭证放进 URL 或提交到基准中。`check` 不修改基准，也不跟随重定向。
 
+基准文件使用 UTF-8 JSON。读取时兼容文件开头的 UTF-8 BOM，`snapshot` 仍写入普通 UTF-8。
+
 `quote` 通过一次 GET 读取当前报价，无需基准文件。文本和 JSON 都显示原子金额及可读价格。确认要保留报价时，再用 `snapshot` 另存基准。
 
 创建基准时可传 `snapshot --network mainnet` 或 `--network testnet`。如果报价宣告的网络不匹配，命令退出 2，且不会保存文件。省略此选项时允许两个 Kite 网络。
