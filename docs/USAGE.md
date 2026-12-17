@@ -1,6 +1,7 @@
 # CLI 与 GitHub Actions
 
 ```text
+kite-watch --version
 kite-watch quote URL [--timeout SECONDS] [--json]
 kite-watch snapshot URL [--network mainnet|testnet] [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
