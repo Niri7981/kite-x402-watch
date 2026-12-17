@@ -88,7 +88,7 @@ class Watch(unittest.TestCase):
             approved_bytes = approved.read_bytes()
 
             def diff(data, *flags):
-                candidate.write_text(json.dumps(data))
+                candidate.write_text(json.dumps(data), encoding="utf-8-sig")
                 candidate_bytes = candidate.read_bytes()
                 result = subprocess.run(
                     [sys.executable, "-m", "kite_watch.cli", "diff", str(candidate),

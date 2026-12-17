@@ -62,7 +62,7 @@ def positive_timeout(value):
 
 
 def load_baseline(path):
-    data = json.loads(path.read_text(encoding="utf8"))
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError("unsupported baseline format")
     url = data.get("url")
