@@ -6,6 +6,7 @@ kite-watch quote URL [--network mainnet|testnet] [--timeout SECONDS] [--json]
 kite-watch snapshot URL [--network mainnet|testnet] [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check-many FILE [FILE ...] [--jobs N] [--timeout SECONDS] [--json]
+kite-watch check-many --directory DIR [--jobs N] [--timeout SECONDS] [--json]
 kite-watch inspect [--baseline FILE] [--json]
 kite-watch diff CANDIDATE [--allow-url-change] [--baseline FILE] [--json]
 ```
@@ -25,6 +26,8 @@ kite-watch diff CANDIDATE [--allow-url-change] [--baseline FILE] [--json]
 ```sh
 kite-watch check-many watch/search.json watch/weather.json --jobs 2 --json
 ```
+
+如果基准集中存放在一个目录里，可以用 `kite-watch check-many --directory watch/approved --jobs 2 --json`。该命令按文件名顺序检查目录中的 `.json` 文件，跳过子目录。没有符合条件的文件时退出 2。目录选项与逐个指定文件路径互斥。
 
 默认依次检查每个文件。用 `--jobs N` 可以同时检查最多 N 个文件，N 可取 1 到 16。超时参数分别作用于每次请求。即使某个文件无效或卖家不可达，其余基准仍会检查。文本和 JSON 结果都按输入顺序输出。全部一致时退出码为 0，出现变化时为 1，只要有一项无法检查就为 2。
 

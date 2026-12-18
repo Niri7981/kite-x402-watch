@@ -95,6 +95,56 @@ class Watch(unittest.TestCase):
             baseline.write_text(json.dumps({**json.loads(original), "version": True}))
             self.assertEqual(cli("inspect"), (2, {"status": "error", "error": "unsupported baseline format"}))
 
+    def test_check_many_discovers_json_baselines_in_filename_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            nested = directory / "nested.json"
+            nested.mkdir()
+            (nested / "ignored.json").write_text("{}")
+            (directory / "ignored.txt").write_text("{}")
+
+            def batch(*flags):
+                return subprocess.run(
+                    [sys.executable, "-m", "kite_watch.cli", "check-many", *flags, "--json"],
+                    capture_output=True, text=True, cwd=ROOT, timeout=5,
+                )
+
+            result = batch("--directory", str(directory))
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(json.loads(result.stdout), {
+                "status": "error", "error": f"no .json baseline files in {directory}",
+            })
+
+            later = directory / "z.json"
+            earlier = directory / "a.json"
+            terms = json.loads((ROOT / "examples/terms.json").read_text())
+            terms_file = directory / "terms.txt"
+            terms_file.write_text(json.dumps(terms))
+            with ThreadingHTTPServer(("127.0.0.1", 0), handler(terms_file)) as server:
+                url = f"http://127.0.0.1:{server.server_port}/quote"
+                later.write_text(json.dumps({"version": 1, "url": url, "terms": terms}))
+                earlier.write_text("{}")
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    result = batch("--directory", str(directory), "--jobs", "2")
+                    explicit = batch(str(earlier), str(later), "--jobs", "2")
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(explicit.returncode, result.returncode)
+                    self.assertEqual(explicit.stdout, result.stdout)
+                    entries = json.loads(result.stdout)["results"]
+                    self.assertEqual(
+                        [(entry["baseline"], entry["status"]) for entry in entries],
+                        [(str(earlier), "error"), (str(later), "unchanged")],
+                    )
+                finally:
+                    server.shutdown()
+                    thread.join()
+
+            result = batch("--directory", str(directory), str(later))
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--directory cannot be combined", result.stderr)
+
     def test_diff_compares_saved_candidates_without_network(self):
         url = "https://seller.invalid/quote"
         terms = json.loads((ROOT / "examples/terms.json").read_text())
