@@ -148,7 +148,13 @@ def check_many(paths, timeout, jobs):
 
 def run(args):
     if args.command == "check-many":
-        return check_many(args.baselines, args.timeout, args.jobs)
+        paths = args.baselines
+        if args.directory is not None:
+            paths = sorted(path for path in args.directory.iterdir()
+                           if path.suffix == ".json" and path.is_file())
+            if not paths:
+                raise ValueError(f"no .json baseline files in {args.directory}")
+        return check_many(paths, args.timeout, args.jobs)
     if args.command == "quote":
         terms = observe(args.url, args.timeout)
         return describe_quote("quoted", "Current payment terms", args.url, terms)
@@ -189,8 +195,10 @@ def main(argv=None):
     quote = subs.add_parser("quote", help="read current payment terms without saving a baseline")
     quote.add_argument("url")
     check = subs.add_parser("check", help="compare with a saved baseline")
-    batch = subs.add_parser("check-many", help="check each listed baseline and report all outcomes")
-    batch.add_argument("baselines", type=Path, nargs="+", metavar="FILE")
+    batch = subs.add_parser("check-many", help="check multiple baselines and report all outcomes")
+    batch.add_argument("baselines", type=Path, nargs="*", metavar="FILE")
+    batch.add_argument("--directory", type=Path, metavar="DIR",
+                       help="check .json files directly in this directory")
     batch.add_argument("--jobs", type=int, choices=range(1, 17), default=1, metavar="N",
                        help="simultaneous checks from 1 to 16 (default: 1)")
     inspect = subs.add_parser("inspect", help="show saved payment terms without contacting the endpoint")
@@ -206,6 +214,11 @@ def main(argv=None):
         sub.add_argument("--timeout", type=positive_timeout, default=5, metavar="SECONDS",
                          help="network timeout in seconds, up to 60 (default: 5)")
     args = parser.parse_args(argv)
+    if args.command == "check-many":
+        if args.directory is None and not args.baselines:
+            batch.error("provide at least one FILE or --directory")
+        if args.directory is not None and args.baselines:
+            batch.error("--directory cannot be combined with FILE arguments")
     try:
         code, payload, message = run(args)
     except CHECK_ERRORS as exc:
