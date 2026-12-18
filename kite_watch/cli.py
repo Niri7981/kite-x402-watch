@@ -120,6 +120,11 @@ def check_baseline(path, timeout):
     return compare(url, old, observe(url, timeout))
 
 
+def require_network(terms, network):
+    if network is not None and terms["network"] != KITE_NETWORKS[network]:
+        raise ValueError(f"expected Kite {network} ({KITE_NETWORKS[network]}), got {terms['network']}")
+
+
 def check_batch_entry(path, timeout):
     try:
         code, result, message = check_baseline(path, timeout)
@@ -151,6 +156,7 @@ def run(args):
         return check_many(args.baselines, args.timeout, args.jobs)
     if args.command == "quote":
         terms = observe(args.url, args.timeout)
+        require_network(terms, args.network)
         return describe_quote("quoted", "Current payment terms", args.url, terms)
     path = args.baseline
     if args.command == "check":
@@ -159,9 +165,7 @@ def run(args):
         terms = observe(args.url, args.timeout)
         if terms["network"] not in KITE_NETWORKS.values():
             raise ValueError("initial baseline must advertise a Kite network")
-        if args.network is not None and terms["network"] != KITE_NETWORKS[args.network]:
-            expected = KITE_NETWORKS[args.network]
-            raise ValueError(f"expected Kite {args.network} ({expected}), got {terms['network']}")
+        require_network(terms, args.network)
         data = {"version": 1, "url": args.url, "terms": terms}
         save_baseline(path, data)
         return 0, {"status": "saved", **data}, f"Saved {path}: {price(terms)}, payTo {terms['payTo']}"
@@ -188,6 +192,8 @@ def main(argv=None):
                           help="require this Kite network before saving")
     quote = subs.add_parser("quote", help="read current payment terms without saving a baseline")
     quote.add_argument("url")
+    quote.add_argument("--network", choices=KITE_NETWORKS,
+                       help="require this Kite network in the current quote")
     check = subs.add_parser("check", help="compare with a saved baseline")
     batch = subs.add_parser("check-many", help="check each listed baseline and report all outcomes")
     batch.add_argument("baselines", type=Path, nargs="+", metavar="FILE")

@@ -30,6 +30,24 @@ class Watch(unittest.TestCase):
                     return result.returncode, json.loads(result.stdout)
                 try:
                     url = f"http://127.0.0.1:{server.server_port}/quote"
+                    for network, expected_code in [("mainnet", 0), ("testnet", 2)]:
+                        with self.subTest(quote_network=network):
+                            result = subprocess.run(
+                                [sys.executable, "-m", "kite_watch.cli", "quote", url,
+                                 "--network", network, "--json"],
+                                capture_output=True, text=True, cwd=ROOT, timeout=5,
+                            )
+                            self.assertEqual(result.returncode, expected_code)
+                            report = json.loads(result.stdout)
+                            if expected_code:
+                                self.assertEqual(report, {
+                                    "status": "error",
+                                    "error": "expected Kite testnet (eip155:2368), got eip155:2366",
+                                })
+                            else:
+                                self.assertEqual(report["status"], "quoted")
+                                self.assertEqual(report["terms"]["network"], "eip155:2366")
+                            self.assertFalse(baseline.exists())
                     code, report = cli("snapshot", url, "--network", "testnet")
                     self.assertEqual(code, 2)
                     self.assertEqual(report, {
