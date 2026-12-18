@@ -2,7 +2,7 @@
 
 ```text
 kite-watch --version
-kite-watch quote URL [--timeout SECONDS] [--json]
+kite-watch quote URL [--network mainnet|testnet] [--timeout SECONDS] [--json]
 kite-watch snapshot URL [--network mainnet|testnet] [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check-many FILE [FILE ...] [--jobs N] [--timeout SECONDS] [--json]
@@ -14,7 +14,7 @@ kite-watch diff CANDIDATE [--allow-url-change] [--baseline FILE] [--json]
 
 基准文件使用 UTF-8 JSON。读取时兼容文件开头的 UTF-8 BOM，`snapshot` 仍写入普通 UTF-8。
 
-`quote` 通过一次 GET 读取当前报价，无需基准文件。文本和 JSON 都显示原子金额及可读价格。确认要保留报价时，再用 `snapshot` 另存基准。
+`quote` 通过一次 GET 读取当前报价，无需基准文件。文本和 JSON 都显示原子金额及可读价格。传入 `--network mainnet` 或 `--network testnet` 可验证报价网络，网络不匹配时退出 2。确认要保留报价时，再用 `snapshot` 另存基准。
 
 创建基准时可传 `snapshot --network mainnet` 或 `--network testnet`。如果报价宣告的网络不匹配，命令退出 2，且不会保存文件。省略此选项时允许两个 Kite 网络。
 
