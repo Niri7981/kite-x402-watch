@@ -29,7 +29,8 @@ def handler(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("terms", type=Path)
-    parser.add_argument("--port", type=int, default=8408)
+    parser.add_argument("--port", type=int, default=8408, help="loopback port (default: 8408, 0: find a free port)")
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.terms)) as server:
+        print(f"Example quote: http://127.0.0.1:{server.server_port}/quote", flush=True)
         server.serve_forever()
