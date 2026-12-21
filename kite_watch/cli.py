@@ -7,6 +7,7 @@ import math
 import os
 import shutil
 import tempfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from importlib.metadata import PackageNotFoundError, version
@@ -148,6 +149,8 @@ def check_many(paths, timeout, jobs):
         results.append(result)
         messages.append(message)
         exit_code = max(exit_code, code)
+    counts = Counter(result["status"] for result in results)
+    messages.append(f"Summary: {counts['unchanged']} unchanged, {counts['changed']} changed, {counts['error']} could not check")
     return exit_code, {"status": ("unchanged", "changed", "error")[exit_code], "results": results}, "\n".join(messages)
 
 

@@ -48,6 +48,12 @@ class BatchCheck(unittest.TestCase):
             self.assertNotIn("price", results[0])
             self.assertNotIn("price", results[2])
             self.assertEqual(batch("--jobs", "2", missing, stale, approved), (code, report))
+            text = subprocess.run(
+                [sys.executable, "-m", "kite_watch.cli", "check-many", missing, stale, approved],
+                capture_output=True, text=True, timeout=10, cwd=root,
+            )
+            self.assertEqual(text.returncode, 2)
+            self.assertEqual(text.stdout.splitlines()[-1], "Summary: 1 unchanged, 1 changed, 1 could not check")
 
     def test_parallel_checks_overlap_and_keep_input_order(self):
         root = Path(__file__).resolve().parents[1]
