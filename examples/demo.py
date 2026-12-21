@@ -37,7 +37,10 @@ def demo(cli):
             thread.start()
             try:
                 url = f"http://127.0.0.1:{server.server_port}/quote"
-                preview = invoke(cli, tmp, 0, "quoted", "quote", url)
+                mismatch = invoke(cli, tmp, 2, "error", "quote", url, "--network", "testnet")
+                if mismatch.get("error") != "expected Kite testnet (eip155:2368), got eip155:2366":
+                    raise RuntimeError(f"unexpected network mismatch: {mismatch}")
+                preview = invoke(cli, tmp, 0, "quoted", "quote", url, "--network", "mainnet")
                 if preview.get("url") != url or preview.get("price") != "1 USDC.e" or baseline.exists():
                     raise RuntimeError(f"preview should show the live price without creating a baseline: {preview}")
                 invoke(cli, tmp, 0, "saved", "snapshot", url)
