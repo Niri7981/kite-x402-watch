@@ -43,13 +43,7 @@ jobs:
           report="$RUNNER_TEMP/kite-quote-report.json"
           status=0
           if [[ "$WATCH_SCOPE" == batch ]]; then
-            shopt -s nullglob
-            baselines=(watch/approved/*.json)
-            if (( ${#baselines[@]} == 0 )); then
-              echo '::error::Add approved baseline files to watch/approved/ before running a batch check.'
-              exit 2
-            fi
-            kite-watch check-many --jobs 4 --json "${baselines[@]}" > "$report" || status=$?
+            kite-watch check-many --directory watch/approved --jobs 4 --json > "$report" || status=$?
           else
             kite-watch check --baseline watch/approved.json --json > "$report" || status=$?
           fi
