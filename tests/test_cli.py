@@ -189,6 +189,30 @@ class Watch(unittest.TestCase):
                 "url": {"before": url, "after": new_url},
             })
 
+    def test_rejects_invalid_endpoint_ports_when_inspecting_a_baseline(self):
+        terms = json.loads((ROOT / "examples/terms.json").read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = Path(tmp) / "baseline.json"
+            for port in ("", ":443", ":", ":abc", ":65536", ":0"):
+                with self.subTest(port=port):
+                    url = f"https://[::1]{port}/quote"
+                    baseline.write_text(json.dumps({"version": 1, "url": url, "terms": terms}))
+                    result = subprocess.run(
+                        [sys.executable, "-m", "kite_watch.cli", "inspect",
+                         "--baseline", str(baseline), "--json"],
+                        capture_output=True, text=True, cwd=ROOT, timeout=5,
+                    )
+                    report = json.loads(result.stdout)
+                    if port in ("", ":443"):
+                        self.assertEqual(result.returncode, 0)
+                        self.assertEqual(report["url"], url)
+                    else:
+                        self.assertEqual(result.returncode, 2)
+                        self.assertEqual(report, {
+                            "status": "error",
+                            "error": "endpoint port must be an integer from 1 to 65535",
+                        })
+
     def test_reports_timeout_for_seller_that_never_sends_headers(self):
         request_received = threading.Event()
         finish_request = threading.Event()

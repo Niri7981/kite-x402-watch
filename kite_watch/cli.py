@@ -32,6 +32,12 @@ def validate_url(url):
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None or parts.fragment:
         raise ValueError("expected an HTTP(S) URL without credentials or fragment")
+    try:
+        port = parts.port
+    except ValueError:
+        raise ValueError("endpoint port must be an integer from 1 to 65535") from None
+    if port == 0 or parts.netloc.endswith(":"):
+        raise ValueError("endpoint port must be an integer from 1 to 65535")
 
 
 def observe(url, timeout):
