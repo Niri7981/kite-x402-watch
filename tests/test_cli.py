@@ -57,6 +57,16 @@ class Watch(unittest.TestCase):
                     self.assertEqual(cli("snapshot", url, "--network", "mainnet")[0], 0)
                     original = baseline.read_bytes()
                     self.assertEqual(cli("check"), (0, {"status": "unchanged", "url": url, "changes": {}}))
+                    saved = json.loads(original)
+                    old_url = "https://previous-seller.invalid/quote"
+                    baseline.write_text(json.dumps({**saved, "url": old_url}))
+                    before = baseline.read_bytes()
+                    self.assertEqual(cli("check", "--candidate-url", url), (1, {
+                        "status": "changed", "url": old_url,
+                        "changes": {"url": {"before": old_url, "after": url}},
+                    }))
+                    self.assertEqual(baseline.read_bytes(), before)
+                    baseline.write_bytes(original)
                     self.assertEqual(cli("snapshot", url)[0], 2)
                     for field, value, expected_price in [
                         ("amount", "10000", "0.01 USDC.e"),
