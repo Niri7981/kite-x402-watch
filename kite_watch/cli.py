@@ -115,9 +115,10 @@ def describe_quote(status, heading, url, terms):
     return 0, {"status": status, "url": url, "terms": terms, "price": display_price}, "\n".join(lines)
 
 
-def check_baseline(path, timeout):
+def check_baseline(path, timeout, *, candidate_url=None):
     url, old = load_baseline(path)
-    return compare(url, old, observe(url, timeout))
+    endpoint = url if candidate_url is None else candidate_url
+    return compare(url, old, observe(endpoint, timeout), candidate_url=candidate_url)
 
 
 def require_network(terms, network):
@@ -166,7 +167,7 @@ def run(args):
         return describe_quote("quoted", "Current payment terms", args.url, terms)
     path = args.baseline
     if args.command == "check":
-        return check_baseline(path, args.timeout)
+        return check_baseline(path, args.timeout, candidate_url=args.candidate_url)
     if args.command == "snapshot":
         terms = observe(args.url, args.timeout)
         if terms["network"] not in KITE_NETWORKS.values():
@@ -201,6 +202,8 @@ def main(argv=None):
     quote.add_argument("--network", choices=KITE_NETWORKS,
                        help="require this Kite network in the current quote")
     check = subs.add_parser("check", help="compare with a saved baseline")
+    check.add_argument("--candidate-url", metavar="URL",
+                       help="read a proposed replacement endpoint and compare it with the saved baseline")
     batch = subs.add_parser("check-many", help="check multiple baselines and report all outcomes")
     batch.add_argument("baselines", type=Path, nargs="*", metavar="FILE")
     batch.add_argument("--directory", type=Path, metavar="DIR",
