@@ -32,6 +32,39 @@ kite-watch check --baseline "$KITE_WATCH_BASELINE" --timeout "$KITE_WATCH_TIMEOU
 | 缺少报价头或格式不支持 | 确认卖家提供一个 x402 v2 `exact` EVM 报价，并通过 `PAYMENT-REQUIRED` 返回。 |
 | `changed` | 核对变化字段与卖家公告；批准后才更新基准。 |
 
+## 在本地复核调价
+
+安装 CLI 后，在仓库根目录启动模拟卖家。
+
+```sh
+DEMO_DIR=$(mktemp -d)
+cp examples/terms.json "$DEMO_DIR/terms.json"
+echo "$DEMO_DIR"
+python examples/seller.py "$DEMO_DIR/terms.json"
+```
+
+在另一个终端，把下方的 `DEMO_DIR` 设为上一步打印的路径。先保存原报价，再修改演示卖家的原子金额。
+
+```sh
+DEMO_DIR=/path/to/printed/directory
+URL=http://127.0.0.1:8408/quote
+kite-watch snapshot "$URL" --baseline "$DEMO_DIR/approved.json"
+python - "$DEMO_DIR/terms.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+terms = json.loads(path.read_text())
+terms["amount"] = "2000"
+path.write_text(json.dumps(terms))
+PY
+kite-watch snapshot "$URL" --baseline "$DEMO_DIR/candidate.json"
+kite-watch diff "$DEMO_DIR/candidate.json" --baseline "$DEMO_DIR/approved.json" --json
+```
+
+最后一条命令应退出 1，并报告金额从 1000 变为 2000 个原子单位。两份基准都可在卖家停机后复核。完成后在卖家终端按 Ctrl+C。
+
 ## 复现 Kite FastAPI 报价
 
 兼容性测试读取 [FastAPI 报价样本](../tests/fixtures/fastapi_challenges.json)，覆盖主网 USDC.e 的 6 位精度和测试网 pieUSD 的 18 位精度。这两个 `PAYMENT-REQUIRED` 响应头由 [kite-x402-fastapi 的离线测试服务](https://github.com/Niri7981/kite-x402-fastapi/blob/f75c9c4692df35e50fc12a7279b8c235714b8af6/src/kite_x402_fastapi/evaluation.py) 和 x402 Python SDK 2.23.0 生成。采集脚本向进程内的测试客户端发送一次未付款 GET，上游和 facilitator 使用本地模拟。日常运行 Watch 的测试只需要 Python 标准库。
