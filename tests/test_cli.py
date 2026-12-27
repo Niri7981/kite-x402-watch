@@ -87,6 +87,10 @@ class Watch(unittest.TestCase):
                     server.shutdown()
                     thread.join()
             self.assertEqual(cli("check")[0], 2)
+            self.assertEqual(cli("inspect", "--network", "mainnet")[0], 0)
+            self.assertEqual(cli("inspect", "--network", "testnet"), (2, {
+                "status": "error", "error": "expected Kite testnet (eip155:2368), got eip155:2366",
+            }))
             code, report = cli("inspect")
             self.assertEqual(code, 0)
             self.assertEqual(report, {"status": "inspected", "url": url,

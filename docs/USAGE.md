@@ -7,7 +7,7 @@ kite-watch snapshot URL [--network mainnet|testnet] [--baseline FILE] [--timeout
 kite-watch check [--baseline FILE] [--timeout SECONDS] [--json]
 kite-watch check-many FILE [FILE ...] [--jobs N] [--timeout SECONDS] [--json]
 kite-watch check-many --directory DIR [--jobs N] [--timeout SECONDS] [--json]
-kite-watch inspect [--baseline FILE] [--json]
+kite-watch inspect [--baseline FILE] [--network mainnet|testnet] [--json]
 kite-watch diff CANDIDATE [--allow-url-change] [--baseline FILE] [--json]
 ```
 
@@ -19,7 +19,7 @@ kite-watch diff CANDIDATE [--allow-url-change] [--baseline FILE] [--json]
 
 创建基准时可传 `snapshot --network mainnet` 或 `--network testnet`。如果报价宣告的网络不匹配，命令退出 2，且不会保存文件。省略此选项时允许两个 Kite 网络。
 
-`inspect` 离线显示基准中保存的 URL、网络、代币、金额和收款地址，并把已知 Kite 代币的原子金额换算为可读价格。它不会请求卖家或改写文件；要看当前报价是否变化，请用 `check`。
+`inspect` 离线显示基准中保存的 URL、网络、代币、金额和收款地址，并把已知 Kite 代币的原子金额换算为可读价格。传入 `--network mainnet` 或 `--network testnet` 可核对基准所属网络，网络不匹配时退出 2。要看当前报价是否变化，请用 `check`。
 
 如果部署依赖多个付费接口，把已批准的基准路径逐个列出即可：
 
