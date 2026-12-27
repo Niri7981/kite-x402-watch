@@ -177,6 +177,7 @@ def run(args):
         return 0, {"status": "saved", **data}, f"Saved {path}: {price(terms)}, payTo {terms['payTo']}"
     url, old = load_baseline(path)
     if args.command == "inspect":
+        require_network(old, args.network)
         return describe_quote("inspected", "Saved payment terms", url, old)
     candidate_url, new = load_baseline(args.candidate)
     if candidate_url != url and not args.allow_url_change:
@@ -208,6 +209,8 @@ def main(argv=None):
     batch.add_argument("--jobs", type=int, choices=range(1, 17), default=1, metavar="N",
                        help="simultaneous checks from 1 to 16 (default: 1)")
     inspect = subs.add_parser("inspect", help="show saved payment terms without contacting the endpoint")
+    inspect.add_argument("--network", choices=KITE_NETWORKS,
+                         help="require this Kite network in the saved baseline")
     diff = subs.add_parser("diff", help="compare two saved baselines without contacting the endpoint")
     diff.add_argument("candidate", type=Path)
     diff.add_argument("--allow-url-change", action="store_true",
