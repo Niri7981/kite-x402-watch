@@ -18,7 +18,10 @@ def normalize(option):
                          ("payTo", r"0x[0-9a-fA-F]{40}"), ("amount", r"[0-9]{1,78}")):
         if not isinstance(result[key], str) or not re.fullmatch(pattern, result[key]):
             raise ValueError(f"invalid {key}")
-    result["amount"] = str(int(result["amount"]))
+    amount = int(result["amount"])
+    if amount >= 2**256:
+        raise ValueError("amount exceeds the EVM uint256 range")
+    result["amount"] = str(amount)
     for key in ("asset", "payTo"):
         result[key] = result[key].lower()
     return result

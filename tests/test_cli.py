@@ -227,6 +227,18 @@ class Watch(unittest.TestCase):
         with self.assertRaises(ValueError):
             decode("not-base64")
 
+    def test_quote_amount_must_fit_uint256(self):
+        terms = json.loads((ROOT / "examples/terms.json").read_text())
+
+        def challenge(amount):
+            option = {**terms, "amount": str(amount)}
+            return base64.b64encode(json.dumps({"x402Version": 2, "accepts": [option]}).encode())
+
+        maximum = 2**256 - 1
+        self.assertEqual(decode(challenge(maximum))["amount"], str(maximum))
+        with self.assertRaisesRegex(ValueError, "uint256"):
+            decode(challenge(maximum + 1))
+
     def test_known_kite_prices_preserve_atomic_precision(self):
         cases = [
             ("eip155:2366", "0x7ab6f3ed87c42ef0adb67ed95090f8bf5240149e", "1000001", "1.000001 USDC.e"),
